@@ -1,0 +1,128 @@
+name: Fork Release Build
+
+on:
+  push:
+    branches:
+      - 'arena/**'
+      - master
+    paths-ignore:
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/workflows/issue.yml'
+      - 'fastlane/**'
+      - '**.md'
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+
+concurrency:
+  group: fork-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build release artifacts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+          fetch-depth: 0
+
+      - name: Gradle wrapper validation
+        uses: gradle/actions/wrapper-validation@v6
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Prepare env
+        run: |
+          touch local.properties
+          mkdir -p ~/.config/.android
+          ln -sfn ~/.config/.android ~/.android
+          if [ ! -f ~/.config/.android/debug.keystore ]; then
+            keytool -genkey -v -keystore ~/.config/.android/debug.keystore \
+              -alias androiddebugkey -storepass android -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Cache gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.config/.android/debug.keystore
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle.kts', '**/libs.versions.toml') }}
+          restore-keys: ${{ runner.os }}-gradle-
+
+      - name: Gradle prebuild
+        run: |
+          ./gradlew prebuild
+
+      - name: Build APK
+        id: buildAPK
+        run: |
+          ./gradlew :app:assemble
+          VER=$(basename "$(ls app/build/outputs/apk/release/*.apk | head -1)" .apk)
+          VER=${VER#HMA-OSS-}
+          VER=${VER%-release}
+          TAG="oss-${VER#HEAD-}"
+          echo "ver=$VER" >> $GITHUB_OUTPUT
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "releaseApk=$(ls app/build/outputs/apk/release/*.apk | head -1)" >> $GITHUB_OUTPUT
+          echo "Built versionName=$VER tag=$TAG"
+
+      - name: Build module
+        id: buildModule
+        run: |
+          ./gradlew :zygote:assemble
+          echo "releaseFile=$(ls zygote/build/outputs/magisk/release/*.zip | head -1)" >> $GITHUB_OUTPUT
+          echo "debugFile=$(ls zygote/build/outputs/magisk/debug/*.zip | head -1)" >> $GITHUB_OUTPUT
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: HMA-OSS-${{ steps.buildAPK.outputs.ver }}-build-${{ github.run_number }}
+          path: |
+            ${{ steps.buildModule.outputs.releaseFile }}
+            ${{ steps.buildModule.outputs.debugFile }}
+            ${{ steps.buildAPK.outputs.releaseApk }}
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          fail_on_unmatched_files: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: ${{ steps.buildAPK.outputs.tag }}
+          name: HMA-OSS fork build (${{ steps.buildAPK.outputs.ver }})
+          prerelease: true
+          body: |
+            Automated fork build of commit ${{ github.sha }} (branch `${{ github.ref_name }}`).
+
+            **Includes the PackageInstallerSessionHook (upstream PR #219):** hides
+            `MODE_INHERIT_EXISTING` PackageInstaller sessions targeting packages hidden in
+            HMA, returning the stock "absent package" failure
+            (`INSTALL_FAILED_INVALID_APK: Missing existing base package`, status -2) so
+            package-existence side channels (e.g. Honeypot Detector v2.5.x B16
+            pkg_installer_oracle) cannot distinguish hidden packages from non-installed ones.
+
+            **Files:**
+            - `*-release.zip` — Zygisk module (flash in Magisk/KernelSU; injects into system_server)
+            - `*-debug.zip` — debug-variant Zygisk module
+            - `*-release.apk` — manager app (same debug-signed APK as embedded in the module)
+
+            **applicationId:** `org.frknkrc44.hma_oss` (unchanged from upstream)
+          files: |
+            ${{ steps.buildModule.outputs.releaseFile }}
+            ${{ steps.buildModule.outputs.debugFile }}
+            ${{ steps.buildAPK.outputs.releaseApk }}
