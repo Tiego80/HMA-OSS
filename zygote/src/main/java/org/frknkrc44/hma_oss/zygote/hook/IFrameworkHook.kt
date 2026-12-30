@@ -38,23 +38,5 @@ interface IFrameworkHook {
         }
     }
 
-    /**
-     * Fast gate for PM hooks: true only if [callingUid] owns at least one package
-     * that has an HMA scope entry. Every hide decision requires such a caller, so
-     * when this is false the hook can return immediately without touching the
-     * per-name filter logic. Cached per uid, invalidated with the uid caches.
-     */
-    fun isUidFilterable(callingUid: Int): Boolean {
-        if (callingUid < 0 || callingUid == Constants.UID_SYSTEM) return false
-
-        return service.dataHolder.getOrPutUidFilterable(callingUid) {
-            val packages = getPackagesForUidLocal(callingUid)
-            if (packages.isEmpty()) return@getOrPutUidFilterable null
-
-            val config = service.getConfig()
-            packages.any { config.scope.containsKey(it) }
-        }
-    }
-
     fun handleSettings(caller: String, replacementItem: ReplacementItem): ReplacementItem? = null
 }

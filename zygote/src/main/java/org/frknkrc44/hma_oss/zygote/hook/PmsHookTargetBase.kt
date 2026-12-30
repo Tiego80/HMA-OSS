@@ -5,7 +5,6 @@ import org.frknkrc44.hma_oss.zygote.service.HookData
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logD
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logI
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logV
-import org.frknkrc44.hma_oss.zygote.util.timedHook
 import java.util.concurrent.atomic.AtomicReference
 
 abstract class PmsHookTargetBase : IFrameworkHook {
@@ -35,22 +34,17 @@ abstract class PmsHookTargetBase : IFrameworkHook {
         findTargetApp: () -> String?,
         findCallingApps: (Int) -> Array<String>?,
         generateValueForHiding: () -> Any?,
-    ) = timedHook(TAG, methodName) {
+    ) {
         val callingUid = findCallingUid()
-        if (callingUid == null || callingUid == Constants.UID_SYSTEM) return@timedHook
+        if (callingUid == null || callingUid == Constants.UID_SYSTEM) return
 
-        // Fast path: a caller with no HMA scope can never be hidden from. Bail out
-        // before resolving the target name or walking the caller's package list, so
-        // every package query from a non-target app costs one cached lookup.
-        if (!isUidFilterable(callingUid)) return@timedHook
-
-        val targetApp = findTargetApp() ?: return@timedHook
+        val targetApp = findTargetApp() ?: return
         logV(TAG) { "@$methodName incoming query: $callingUid => $targetApp" }
         if (dataHolder.shouldHideFromUid(callingUid, targetApp) == true) {
             hookData.result = generateValueForHiding()
             service.increasePMFilterCount(callingUid)
             logD(TAG) { "@$methodName caller cache: $callingUid, target: $targetApp" }
-            return@timedHook
+            return
         }
         val callingApps = findCallingApps(callingUid)
         val caller = callingApps?.firstOrNull { service.shouldHide(it, targetApp) }

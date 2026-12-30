@@ -15,10 +15,6 @@ class HMAServiceDataHolder {
 
     private val uidPackagesCache = ConcurrentHashMap<Int, Array<String>>()
 
-    // uid -> "does any package of this uid have an HMA scope entry?"
-    // Only definitive answers are cached; see getOrPutUidFilterable
-    private val uidFilterableCache = ConcurrentHashMap<Int, Boolean>()
-
     @Volatile
     var presetCache = PresetCache()
         internal set
@@ -64,7 +60,6 @@ class HMAServiceDataHolder {
     fun clearUidCache() {
         uidHideCache.clear()
         uidPackagesCache.clear()
-        uidFilterableCache.clear()
     }
 
     fun increaseFilterCount(
@@ -131,21 +126,6 @@ class HMAServiceDataHolder {
         return req
     }
 
-    /**
-     * Returns the cached answer, or computes it with [compute].
-     * [compute] returning null means "unknown yet" (e.g. no packages resolved for
-     * the uid); that result is not cached so a later lookup can still resolve it.
-     */
-    fun getOrPutUidFilterable(uid: Int, compute: () -> Boolean?): Boolean {
-        uidFilterableCache[uid]?.let { return it }
-
-        val result = compute() ?: return false
-        uidFilterableCache[uid] = result
-        return result
-    }
-
-    fun removeUidFromPackageCache(packageName: String) {
+    fun removeUidFromPackageCache(packageName: String) =
         uidPackagesCache.removeIf { _, packages -> packageName in packages }
-        uidFilterableCache.clear()
-    }
 }
