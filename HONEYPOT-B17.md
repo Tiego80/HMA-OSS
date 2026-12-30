@@ -111,3 +111,52 @@ non-target callers. Record the medians and MADs in the report.
 
 Kernel, SUSFS, NoMount, TrickyStore, keystore, seccomp, global PackageInstaller
 disable, applicationId change, and claiming T1 CLEAN on unrelated probes.
+
+## Round 2: device report SM-A055F (Android 14, API 34)
+
+Report: `Honeypot_Report_SM-A055F_20261230_195426.md` (Honeypot v2.6.4).
+
+- Verdict unchanged: SUSPICIOUS, only Runtime hit is B17 (T2 +25).
+- `com.sukisu.nova` no longer flagged. Only `org.frknkrc44.hma_oss` (+343 µs,
+  x1.92, w=97%) and `com.rifsxd.ksunext` (+298 µs, x2.14, w=96%) remain.
+- `pkgTopTelemetry` shows target-query time about 2× control for those two only.
+  Other manager names (`sukisu.ultra`, Magisk forks) add 8–22 µs, so the signal
+  is specific to these two installed names.
+- `aospFilterOverheadUs = 0`, `binderUncachedVerified = true`.
+
+### What round 2 changed
+
+Round 1 gated the name-query hooks. This round adds the same non-target fast path
+to the remaining ungated per-call paths:
+
+- `InstallerHookTargetBase.applyInstallerHiding` (`getInstallSourceInfo`,
+  `getInstallerPackageName`, `isCallerInstallerOfRecord`, `getInstallerForPackage`):
+  returns after one cached lookup for non-scoped callers.
+- `PmsHookPMN.getNamesForUids`: same gate.
+
+### What the code does not explain
+
+On Android 14, after the gate, HMA does no name-dependent work for a non-scoped
+caller. Every name-specific step (`getPackageNameFromPackageSettings`,
+`shouldHide`, installer checks, `pms.isPackageAvailable`) now sits behind a caller
+check that Honeypot fails. HMA/KSUN-only slowdown therefore is not explained by
+HMA hook logic alone. Possible sources, not yet verified:
+
+1. The build under test predates round 1 (no build marker in the report).
+2. Stock PMS cost for those specific packages (manifest size, components,
+   permissions). Stock cost is not changed by HMA.
+3. Name-independent hook dispatch overhead, which the control should absorb
+   but may not for names with large `PackageInfo`.
+
+### Decisive A/B (run before any further code change)
+
+1. Install round-2 build. Honeypot not hidden. Run v2.6.4 twice.
+2. Disable the HMA Zygisk module (keep APK). Reboot. Run v2.6.4 again.
+   - If B17 still flags HMA/KSUN with HMA module disabled: the signal is not
+     from HMA hooks. Stop tuning HMA; it is stock PMS or the probe.
+   - If B17 clears with module disabled: HMA hook dispatch is the cause. Next
+     step is to unhook the name-query methods for non-scoped processes at
+     install time, not just gate them.
+3. Paste both reports.
+
+Until a new report is pasted: on-device result unverified.

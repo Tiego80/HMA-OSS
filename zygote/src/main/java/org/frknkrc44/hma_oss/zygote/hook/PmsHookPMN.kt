@@ -1,5 +1,6 @@
 package org.frknkrc44.hma_oss.zygote.hook
 
+import android.os.Binder
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logD
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.getArgument
 
@@ -14,6 +15,9 @@ class PmsHookPMN : IFrameworkHook {
                 pmn!!.javaClass.name,
                 "getNamesForUids",
             ) { methodName, frame, hookData ->
+                // Fast path: only scoped callers get names filtered.
+                if (!isUidFilterable(Binder.getCallingUid())) return@hookAfter
+
                 val callers = getPackagesForUidLocal()
                 if (callers.isEmpty()) return@hookAfter
 

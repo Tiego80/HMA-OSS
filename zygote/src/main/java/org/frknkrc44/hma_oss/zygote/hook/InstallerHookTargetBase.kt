@@ -60,6 +60,8 @@ abstract class InstallerHookTargetBase : IFrameworkHook {
         applyReturnValue: (caller: String, callingUser: Int, ret: Int) -> Unit,
     ) {
         if (callingUid == Constants.UID_SYSTEM) return
+        // Non-scoped callers can never receive a faked installer; skip all work.
+        if (!isUidFilterable(callingUid)) return
 
         val callingApps = getPackagesForUidLocal(callingUid)
         val callingUser = getUserFromCallingUid(callingUid)
