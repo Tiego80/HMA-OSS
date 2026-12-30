@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 MODDIR="${0%/*}"
-PKG=org.frknkrc44.hma_oss
+PKG=org.frknkrc44.hma_ass
 ACTIVITY=org.frknkrc44.hma_oss.ui.activity.MainActivity
 APK_FILE="$MODDIR/manager.apk"
 

@@ -121,7 +121,7 @@ jobs:
             - `*-debug.zip` — debug-variant Zygisk module
             - `*-release.apk` — manager app (same debug-signed APK as embedded in the module)
 
-            **applicationId:** `org.frknkrc44.hma_oss` (unchanged from upstream)
+            **applicationId:** `org.frknkrc44.hma_ass` (changed from upstream `org.frknkrc44.hma_oss`; Kotlin source packages unchanged)
           files: |
             ${{ steps.buildModule.outputs.releaseFile }}
             ${{ steps.buildModule.outputs.debugFile }}

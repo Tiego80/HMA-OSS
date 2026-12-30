@@ -114,6 +114,7 @@ android {
     namespace = rootProject.extra["appPackageName"] as String
 
     defaultConfig {
+        applicationId = rootProject.extra["appApplicationId"] as String
         buildConfigField("String[]", "SUPPORTED_LOCALES", generateSupportedLocales())
     }
 

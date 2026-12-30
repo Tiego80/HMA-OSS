@@ -102,6 +102,10 @@ extra["minBackupVerCode"] = minBackupVerCode
 val appPackageName = "org.frknkrc44.hma_oss"
 extra["appPackageName"] = appPackageName
 
+// Installed package ID (applicationId). Kotlin source packages stay on appPackageName.
+val appApplicationId = "org.frknkrc44.hma_ass"
+extra["appApplicationId"] = appApplicationId
+
 val localBuild = localProperties.getProperty("localBuild", "false") == "true"
 extra["localBuild"] = localBuild
 

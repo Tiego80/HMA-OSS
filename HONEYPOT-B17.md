@@ -200,3 +200,15 @@ is on the hidden path, not on normal lookups.
 
 Known limit: non-hidden installed names still pass through the
 `shouldFilterApplication` hook, so they can still differ from absent names.
+
+## Package ID change (build)
+
+- Installed applicationId is now `org.frknkrc44.hma_ass` (set in root
+  `build.gradle.kts` as `appApplicationId`).
+- Kotlin source packages, namespaces, and the zygote module ID are unchanged.
+- `BuildConfig.APP_PACKAGE_NAME` (common) and the provider authority follow the new ID.
+- `zygote/src/main/assets/action.sh` uses the new ID.
+- Installing this build requires uninstalling `org.frknkrc44.hma_oss`. Its config,
+  templates, and logs do not carry over.
+- This is a different package to Android and to name-based detectors. It does not
+  change the B17 timing behavior by itself.
