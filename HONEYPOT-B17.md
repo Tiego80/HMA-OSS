@@ -160,3 +160,43 @@ HMA hook logic alone. Possible sources, not yet verified:
 3. Paste both reports.
 
 Until a new report is pasted: on-device result unverified.
+
+## Round 3: report 20:27 (SM-A055F, Honeypot v2.6.4)
+
+Flagged: `com.rifsxd.ksunext` (+70.6 µs, x1.67) and `org.frknkrc44.hma_oss`
+(+176.3 µs, x1.86). `com.sukisu.nova` is no longer installed and no longer flagged.
+
+User test: disabling the whole HMA module clears B17, but root packages are then
+detected. So the flagged names are the ones HMA hides from Honeypot, and the cost
+is on the hidden path, not on normal lookups.
+
+### Structural cause
+
+- `shouldFilterApplication` runs only when the package exists. Absent names never
+  reach it. So any hidden installed name pays extra hooked calls that an absent
+  name does not.
+- `getPackageInfoInternal` / `getApplicationInfoInternal` after-hooks also ran
+  the full hide path even when the stock result was already null.
+
+### Fix (round 3)
+
+1. Hide at the shared lookup: `ComputerEngine.getPackageStateInternal(name, uid)`
+   (AOSP 13–16), which runs for present and absent names alike. A hidden name
+   returns null here, so the rest of the call is the same absent path as a
+   missing package. Hook registered with `argumentCount = 2`.
+2. After-hooks for `getPackageInfoInternal` and `getApplicationInfoInternal` return
+   early when the result is already null. This removes the second hide pass and
+   counter write for hidden names.
+3. Non-scoped callers still take the one-lookup fast path (round 1/2 gate).
+
+### Verify on device
+
+- `adb logcat | grep "Invalid hook removed"`: if the line mentions
+  `getPackageStateInternal`, the method name does not exist on this build, and
+  round 3 did nothing. Report it and the Android build number.
+- Run v2.6.4 twice with HMA enabled. Expect B17 CLEAN or weaker.
+- With HMA enabled, confirm root packages (KSUN, Magisk forks) are still hidden
+  from Honeypot.
+
+Known limit: non-hidden installed names still pass through the
+`shouldFilterApplication` hook, so they can still differ from absent names.

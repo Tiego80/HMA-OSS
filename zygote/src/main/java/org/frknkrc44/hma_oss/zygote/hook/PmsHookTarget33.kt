@@ -51,10 +51,31 @@ open class PmsHookTarget33 : PmsHookTargetBase() {
                 }
             }
 
+            // Parity fix (Honeypot B17): run on EVERY name lookup, present or absent.
+            // A hidden package then takes the same stock path as a missing one
+            // (null state), instead of running extra hooks only on the
+            // present-package branch (shouldFilterApplication).
+            hookBefore(
+                COMPUTER_ENGINE_CLASS,
+                "getPackageStateInternal",
+                argumentCount = 2,
+            ) { methodName, frame, hookData ->
+                applyPackageHiding(
+                    methodName,
+                    hookData,
+                    { frame.getArgument(2) as? Int },
+                    { frame.getArgument(1) as? String },
+                    ::getPackagesForUidLocal,
+                    null,
+                )
+            }
+
             hookAfter(
                 COMPUTER_ENGINE_CLASS,
                 "getPackageInfoInternal",
             ) { methodName, frame, hookData ->
+                // Already absent (e.g. hidden in getPackageStateInternal): nothing to do.
+                if (hookData.result == null) return@hookAfter
                 val args = frame.dumpArgs()
 
                 applyPackageHiding(
@@ -71,6 +92,7 @@ open class PmsHookTarget33 : PmsHookTargetBase() {
                 COMPUTER_ENGINE_CLASS,
                 "getApplicationInfoInternal",
             ) { methodName, frame, hookData ->
+                if (hookData.result == null) return@hookAfter
                 val args = frame.dumpArgs()
 
                 applyPackageHiding(
